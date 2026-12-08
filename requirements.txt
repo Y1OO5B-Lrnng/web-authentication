@@ -1,0 +1,11 @@
+
+
+fastapi==0.162.5
+pydantic==2.14.4
+uvicorn==0.54.0
+pyjwt==2.15.1                 # import jwt  (pip install jwt 가 아님!)
+bcrypt==4.0.1                 # 루트 requirements(passlib 1.7.4)와 같은 버전
+itsdangerous==2.2.0           # SessionMiddleware (05)
+python-multipart==0.0.32      # OAuth2PasswordRequestForm (04, 06)
+httpx==0.28.1                 # TestClient
+pytest==9.2.0                 # 자동 채점
