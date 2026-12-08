@@ -15,8 +15,8 @@
 | labs_y1oo5b/03_jwt_basics | • 서버 없이 함수만으로 JWT 발급, 분해, 검증<br>• 만료 토큰과 payload만 바꾼 위조 토큰 거르기<br>• `postman_server.py`: 위 함수들을 API로 감싸 Postman으로 확인하는 서버 |
 | labs_y1oo5b/04_jwt_api | • `/token` 로그인 후 Bearer 토큰으로 사용자와 권한 확인<br>• 401과 403 구분 |
 | labs_y1oo5b/05_refresh_token | • access 15분, refresh 7일<br>• 재발급할 때마다 refresh 교체(회전)<br>• 이미 쓴 refresh가 다시 오면 그 묶음(family)을 통째로 폐기(재사용 감지) |
-
-06 세션, 07 메모 앱 실습은 다 풀면 추가함.
+| labs_y1oo5b/06_session | • 로그인 상태를 서명한 쿠키(세션)에 담는 `SessionMiddleware`<br>• 세션에 방문 횟수 쌓기, 로그아웃은 세션 비우기<br>• 키 없이 쿠키 내용이 읽히는지(`/peek`), 내용만 바꾼 쿠키가 막히는지 확인 |
+| labs_y1oo5b/07_practice_memo | • 종합 과제: 회원가입 + JWT 로그인 + 내 메모 API<br>• 내 메모만 조회, 남의 메모 삭제는 403, 없는 메모는 404 |
 
 ### 폴더 사이 관계
 
@@ -40,7 +40,14 @@ flowchart LR
     subgraph F5["05_refresh_token"]
         T5["test_main.py"] --> M5["main.py"]
     end
+    subgraph F6["06_session"]
+        T6["test_main.py"] --> M6["main.py"]
+    end
+    subgraph F7["07_practice_memo"]
+        T7["test_main.py"] --> M7["main.py"]
+    end
     M4 ==>|/token 로그인, 401 헤더 같음| M5
+    M4 ==>|/token 로그인, 토큰 검증 같은 패턴| M7
 ```
 
 실행할 때 접속 (점선 라벨: 포트)
@@ -51,16 +58,21 @@ flowchart LR
     U -.->|8000| S3["03 postman_server:app"]
     U -.->|8000| S4["04 main:app"]
     U -.->|8000| S5["05 main:app"]
+    U -.->|8000| S6["06 main:app"]
+    U -.->|8000| S7["07 main:app"]
     PT["pytest"] -->|TestClient, 서버 없이 호출| S2
     PT -->|TestClient| S4
     PT -->|TestClient| S5
+    PT -->|TestClient| S6
+    PT -->|TestClient| S7
     CLI["python main.py"] --> M1["01 main.py"]
     CLI --> M3["03 main.py"]
 ```
 
-- 서버 넷이 모두 8000 포트라 한 번에 하나만 켬.
+- 서버 여섯 개가 모두 8000 포트라 한 번에 하나만 켬.
 - 채점(`pytest`)은 서버를 켜지 않아도 됨. TestClient가 앱을 바로 호출함.
-- 04와 05는 같은 환경변수 `JWT_SECRET_KEY`를 읽음. 04 토큰에는 `type`이 없어서 05에 보내면 `Invalid token type`으로 막힘.
+- 04, 05, 07은 같은 환경변수 `JWT_SECRET_KEY`를 읽음. 04 토큰에는 `type`이 없어서 05에 보내면 `Invalid token type`으로 막힘.
+- 06은 `SESSION_SECRET_KEY`를 따로 읽고, 없으면 켤 때마다 새 키를 만들어서 서버를 다시 켜면 모든 세션이 풀림.
 
 ## [이론 요약](https://claude.ai/artifact/NGH1hQfe4Hz85TfHEHD6Qg)
 
@@ -176,6 +188,38 @@ flowchart LR
     - 로그아웃은 refresh만 폐기함
         - access는 기록이 없어서 만료 전까지는 통과함
 
+### 세션 (SessionMiddleware)
+
+- 세션: 로그인 상태를 서버가 기억해 두고, 브라우저는 그걸 가리키는 쿠키만 들고 다니는 방식
+    - 쿠키는 브라우저가 같은 서버에 요청할 때마다 자동으로 붙여 보내는 작은 값
+        - 그래서 클라이언트 코드가 토큰을 헤더에 직접 넣을 필요가 없음
+- Starlette `SessionMiddleware`는 세션 데이터를 서버에 두지 않고 쿠키 안에 넣음
+    - 쿠키 모양은 `base64(데이터).서명`
+        - 데이터는 base64라 키 없이 누구나 읽음 (06의 `/peek`)
+        - 서명은 서버 키로 만들어서, 데이터를 바꾸면 서명이 안 맞아 세션이 비워짐
+    - JWT와 같은 원리: 암호화가 아니라 서명. 그래서 비밀은 넣지 않음
+- 쿠키 설정
+    - `HttpOnly`가 붙어서 브라우저 JavaScript가 쿠키를 못 읽음
+        - 페이지에 악성 스크립트가 끼어도(XSS) 쿠키를 훔쳐 가기 어려움
+    - `max_age=60 * 60`이면 1시간 뒤 만료
+- 비밀 키
+    - 환경변수가 없을 때 `secrets.token_hex(32)`로 임시 키를 만듦
+        - 서버를 다시 켜면 키가 바뀌어서 기존 쿠키가 모두 무효가 됨
+        - 서버가 여러 대면 같은 키를 나눠 가져야 함
+- 로그인할 때 `request.session.clear()` 먼저
+    - 같은 브라우저에서 다른 사람으로 로그인하면 앞 사람의 `visits` 같은 데이터가 남아 섞이는 걸 막음
+
+### 리소스 주인 확인 (07 메모 API)
+
+- 로그인(401)과 권한(403) 다음 단계: 이 데이터가 이 사람 것인가
+    - 메모 주인은 요청 body가 아니라 토큰에서 꺼낸 username으로 정함
+        - body로 받으면 남의 이름으로 메모를 만들 수 있음
+- 삭제 순서
+    - 먼저 있는지(없으면 404), 그다음 내 것인지(아니면 403)
+        - 순서를 바꾸면 없는 메모에도 주인 비교를 하다가 에러가 남
+- 입력 검증은 Pydantic `Field(min_length=…, max_length=…)`
+    - 길이가 벗어나면 내 함수까지 오기 전에 FastAPI가 422로 막음
+
 ## 생각해 본 것
 
 **1. (/01_encoding_hashing) Basic 인증을 HTTPS 없이 쓰면 왜 위험할까?**
@@ -280,6 +324,33 @@ access token은 요청마다 오므로 매번 저장소를 찾아보면 서명�
 + access로 재발급               401  Invalid token type
 ```
 
+**17. (/06_session) /peek 결과를 보면 세션 쿠키는 "암호화"일까 "서명"일까?**
+
+서명. `/peek`은 서버 키 없이 쿠키 앞부분을 base64로 풀기만 했는데 `{"username": "alice"}`가 그대로 나옴. 암호화였다면 키 없이는 못 읽음.
+쿠키는 `base64(데이터).서명` 모양이라, 내용은 누구나 보지만 서버 키 없이는 맞는 서명을 못 만듦. JWT(03)와 같은 원리라 쿠키에도 비밀번호 같은 비밀은 넣으면 안 됨.
+
+**18. (/06_session) 쿠키의 username을 admin으로 바꿔 보내면 어떻게 될까?**
+
+데이터만 `{"username": "admin"}`으로 바꾸고 원래 서명을 붙여 보내면, 서버가 다시 계산한 서명과 안 맞아서 세션을 버림. 그래서 세션이 빈 상태로 들어오고 `/me`는 401 `Login required`.
+`test_forged_cookie_is_rejected`가 이걸 확인함. 같은 테스트에서 원래 쿠키를 그대로 보내면 alice로 통과함.
+
+**19. (/06_session) 세션 방식과 JWT 방식(04)을 저장 위치, 로그아웃, 서버 여러 대 관점에서 비교하면?**
+
+저장 위치: 일반 세션은 서버(메모리, DB, Redis)에 저장하고 쿠키에는 세션 ID만 둠. 06의 `SessionMiddleware`는 데이터를 서명한 쿠키에 통째로 넣어서 이 점은 JWT와 비슷함. JWT는 클라이언트가 들고 `Authorization` 헤더로 보냄.
+로그아웃: 서버 저장 세션은 서버에서 지우면 바로 끝남. JWT는 서버에 기록이 없어 만료 전까지 막을 수 없음(15번). 06처럼 쿠키에 담은 세션도 `clear()`는 내 브라우저 쿠키만 비우는 것이라, 예전 쿠키를 복사해 둔 사람은 만료(1시간) 전까지 그대로 쓸 수 있음.
+서버 여러 대: 서버 저장 세션은 모든 서버가 같은 저장소(Redis 등)를 봐야 함. JWT와 06 방식은 서명 키만 같으면 어느 서버든 검증할 수 있음.
+
+**20. (/07_practice_memo) 남의 메모 삭제를 404로 응답하는 서비스도 있다. 403과 비교해 장단점은?**
+
+403은 "있지만 네 것이 아님"이라 정직하고 디버깅이 쉬움. 대신 남의 메모 id가 실제로 있다는 사실이 드러남. id를 1, 2, 3 차례로 넣어 보면 다른 사람 메모가 몇 개인지, 어느 번호가 있는지 알아낼 수 있음.
+404로 답하면 남의 것과 없는 것이 똑같이 보여서 이런 정보가 안 샘. GitHub도 권한 없는 private 저장소를 404로 보여 줌. 대신 정상 사용자가 권한 문제인지 없는 건지 헷갈릴 수 있음.
+
+**21. (/07_practice_memo) 서버를 재시작하면 회원과 메모가 사라진다. ORM으로 바꾸려면 무엇을 고쳐야 할까?**
+
+`USERS`, `MEMOS` dict와 `count(1)`을 DB 테이블로 바꿈. User(username, hashed_password), Memo(id, owner, content) 모델을 만들고 Memo.owner는 User를 가리키는 외래 키로 둠. id는 DB의 자동 증가 기본 키가 대신함.
+엔드포인트마다 `db: Session = Depends(get_db)`를 받아 `db.add()`, `db.commit()`, `db.query(Memo).filter(Memo.owner == username)`, `db.delete()`로 바꿈.
+응답은 ORM 객체라 Pydantic 응답 모델(`from_attributes=True`)을 둠. 테스트도 테스트마다 새 DB(테스트용 SQLite 등)를 쓰게 고쳐야 함.
+
 ## 실행 방법
 
 ```powershell
@@ -287,7 +358,7 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 
-cd labs_y1oo5b\02_basic_auth          # 04, 05도 같은 방법
+cd labs_y1oo5b\02_basic_auth          # 04, 05, 06, 07도 같은 방법
 uvicorn main:app --reload             # http://127.0.0.1:8000/docs
 
 cd labs_y1oo5b\01_encoding_hashing   # 03도 같은 방법
@@ -297,9 +368,9 @@ cd labs_y1oo5b\03_jwt_basics
 uvicorn postman_server:app --reload   # Postman 확인용 서버
 ```
 
-- 실습 계정: 02는 alice/password, bob/1234. 04는 alice/password(user), admin/admin1234(admin). 05는 alice/password.
+- 실습 계정: 02는 alice/password, bob/1234. 04는 alice/password(user), admin/admin1234(admin). 05는 alice/password. 06은 alice/password, bob/1234. 07은 `/signup`으로 직접 가입.
 - 04, 05는 환경변수 `JWT_SECRET_KEY`가 없으면 코드 안의 개발용 키를 씀.
-- 채점: lab 폴더 안에서 `pytest -v`. 01은 7개, 02는 7개, 03은 10개, 04는 11개, 05는 14개 모두 통과.
+- 채점: lab 폴더 안에서 `pytest -v`. 01은 7개, 02는 7개, 03은 10개, 04는 11개, 05는 14개, 06은 10개, 07은 12개 모두 통과.
 
 ## 헷갈렸던 개념
 
