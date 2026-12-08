@@ -18,6 +18,50 @@
 
 06 세션, 07 메모 앱 실습은 다 풀면 추가함.
 
+### 폴더 사이 관계
+
+코드 의존 (실선: import, 굵은 선: 같은 코드 복사)
+
+```mermaid
+flowchart LR
+    subgraph F1["01_encoding_hashing"]
+        T1["test_main.py"] --> M1["main.py"]
+    end
+    subgraph F2["02_basic_auth"]
+        T2["test_main.py"] --> M2["main.py"]
+    end
+    subgraph F3["03_jwt_basics"]
+        T3["test_main.py"] --> M3["main.py"]
+        PS["postman_server.py"] --> M3
+    end
+    subgraph F4["04_jwt_api"]
+        T4["test_main.py"] --> M4["main.py"]
+    end
+    subgraph F5["05_refresh_token"]
+        T5["test_main.py"] --> M5["main.py"]
+    end
+    M4 ==>|/token 로그인, 401 헤더 같음| M5
+```
+
+실행할 때 접속 (점선 라벨: 포트)
+
+```mermaid
+flowchart LR
+    U["Postman, 브라우저 /docs"] -.->|8000| S2["02 main:app"]
+    U -.->|8000| S3["03 postman_server:app"]
+    U -.->|8000| S4["04 main:app"]
+    U -.->|8000| S5["05 main:app"]
+    PT["pytest"] -->|TestClient, 서버 없이 호출| S2
+    PT -->|TestClient| S4
+    PT -->|TestClient| S5
+    CLI["python main.py"] --> M1["01 main.py"]
+    CLI --> M3["03 main.py"]
+```
+
+- 서버 넷이 모두 8000 포트라 한 번에 하나만 켬.
+- 채점(`pytest`)은 서버를 켜지 않아도 됨. TestClient가 앱을 바로 호출함.
+- 04와 05는 같은 환경변수 `JWT_SECRET_KEY`를 읽음. 04 토큰에는 `type`이 없어서 05에 보내면 `Invalid token type`으로 막힘.
+
 ## [이론 요약](https://claude.ai/artifact/NGH1hQfe4Hz85TfHEHD6Qg)
 
 ### 인코딩, 해시, 암호화
