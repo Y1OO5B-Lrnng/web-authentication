@@ -10,13 +10,13 @@
 
 | 폴더 | 실습 내용 |
 |---|---|
-| labs_y1oo5b/01_encoding_hashing | • Base64 인코딩과 디코딩, Basic 인증 헤더 만들기<br>• SHA-256 해시와 bcrypt 비밀번호 해시 비교<br>• `secrets.compare_digest`로 안전하게 비교 |
-| labs_y1oo5b/02_basic_auth | • Basic 인증<br>• 요청마다 아이디와 비밀번호를 받아 확인<br>• 없는 아이디도 한 번 비교해서 응답 시간으로 아이디가 있는지 드러나지 않게 함 |
-| labs_y1oo5b/03_jwt_basics | • 서버 없이 함수만으로 JWT 발급, 분해, 검증<br>• 만료 토큰과 payload만 바꾼 위조 토큰 거르기<br>• `postman_server.py`: 위 함수들을 API로 감싸 Postman으로 확인하는 서버 |
-| labs_y1oo5b/04_jwt_api | • `/token` 로그인 후 Bearer 토큰으로 사용자와 권한 확인<br>• 401과 403 구분 |
-| labs_y1oo5b/05_refresh_token | • access 15분, refresh 7일<br>• 재발급할 때마다 refresh 교체(회전)<br>• 이미 쓴 refresh가 다시 오면 그 묶음(family)을 통째로 폐기(재사용 감지) |
-| labs_y1oo5b/06_session | • 로그인 상태를 서명한 쿠키(세션)에 담는 `SessionMiddleware`<br>• 세션에 방문 횟수 쌓기, 로그아웃은 세션 비우기<br>• 키 없이 쿠키 내용이 읽히는지(`/peek`), 내용만 바꾼 쿠키가 막히는지 확인 |
-| labs_y1oo5b/07_practice_memo | • 종합 과제: 회원가입 + JWT 로그인 + 내 메모 API<br>• 내 메모만 조회, 남의 메모 삭제는 403, 없는 메모는 404 |
+| 01_encoding_hashing | • Base64 인코딩과 디코딩, Basic 인증 헤더 만들기<br>• SHA-256 해시와 bcrypt 비밀번호 해시 비교<br>• `secrets.compare_digest`로 안전하게 비교 |
+| 02_basic_auth | • Basic 인증<br>• 요청마다 아이디와 비밀번호를 받아 확인<br>• 없는 아이디도 한 번 비교해서 응답 시간으로 아이디가 있는지 드러나지 않게 함 |
+| 03_jwt_basics | • 서버 없이 함수만으로 JWT 발급, 분해, 검증<br>• 만료 토큰과 payload만 바꾼 위조 토큰 거르기<br>• `postman_server.py`: 위 함수들을 API로 감싸 Postman으로 확인하는 서버 |
+| 04_jwt_api | • `/token` 로그인 후 Bearer 토큰으로 사용자와 권한 확인<br>• 401과 403 구분 |
+| 05_refresh_token | • access 15분, refresh 7일<br>• 재발급할 때마다 refresh 교체(회전)<br>• 이미 쓴 refresh가 다시 오면 그 묶음(family)을 통째로 폐기(재사용 감지) |
+| 06_session | • 로그인 상태를 서명한 쿠키(세션)에 담는 `SessionMiddleware`<br>• 세션에 방문 횟수 쌓기, 로그아웃은 세션 비우기<br>• 키 없이 쿠키 내용이 읽히는지(`/peek`), 내용만 바꾼 쿠키가 막히는지 확인 |
+| 07_practice_memo | • 종합 과제: 회원가입 + JWT 로그인 + 내 메모 API<br>• 내 메모만 조회, 남의 메모 삭제는 403, 없는 메모는 404 |
 
 ### 폴더 사이 관계
 
@@ -358,13 +358,13 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 
-cd labs_y1oo5b\02_basic_auth          # 04, 05, 06, 07도 같은 방법
+cd 02_basic_auth          # 04, 05, 06, 07도 같은 방법
 uvicorn main:app --reload             # http://127.0.0.1:8000/docs
 
-cd labs_y1oo5b\01_encoding_hashing   # 03도 같은 방법
+cd 01_encoding_hashing   # 03도 같은 방법
 python main.py                        # 함수 결과를 터미널에 출력
 
-cd labs_y1oo5b\03_jwt_basics
+cd 03_jwt_basics
 uvicorn postman_server:app --reload   # Postman 확인용 서버
 ```
 
